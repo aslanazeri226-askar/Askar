@@ -9,6 +9,8 @@ export type Good =
   | "Tekstil"
   | "Şarap";
 
+export type GovernmentType = "kingdom" | "confederation";
+
 export type RegionData = {
   id: string;
   name: string;
@@ -23,6 +25,8 @@ export type FactionData = {
   capitalId: string;
   color: string;
   banner: string;
+  government: GovernmentType;
+  rulerTitle: string;
   regions: RegionData[];
 };
 
@@ -31,8 +35,10 @@ export const FACTIONS: FactionData[] = [
     id: "varon",
     name: "Varon Krallığı",
     capitalId: "basa",
-    color: "#5b3a1f",
+    color: "#c84a4a",
     banner: "🛡️",
+    government: "kingdom",
+    rulerTitle: "Kral",
     regions: [
       { id: "basa", name: "Ba'sa", capital: true, good: "Demir", icon: "⚒️" },
       { id: "gar", name: "Gar", good: "Silah", icon: "⚔️" },
@@ -44,8 +50,10 @@ export const FACTIONS: FactionData[] = [
     id: "gladia",
     name: "Gladia Birliği",
     capitalId: "uma",
-    color: "#1f4e5b",
+    color: "#3a8fb6",
     banner: "⚜️",
+    government: "confederation",
+    rulerTitle: "Şef",
     regions: [
       { id: "uma", name: "Uma", capital: true, good: "Tuz", icon: "🧂" },
       { id: "sua", name: "Şua", good: "Şifalı bitki", icon: "🌿" },
@@ -56,8 +64,10 @@ export const FACTIONS: FactionData[] = [
     id: "patka",
     name: "Patka Kabilesi",
     capitalId: "suhu",
-    color: "#5b3a1f",
+    color: "#c08a3e",
     banner: "🐺",
+    government: "confederation",
+    rulerTitle: "Şef",
     regions: [
       { id: "suhu", name: "Suhu", capital: true, good: "At", icon: "🐎" },
       { id: "opa", name: "Opa", good: "At", icon: "🐎" },
@@ -67,8 +77,10 @@ export const FACTIONS: FactionData[] = [
     id: "sadia",
     name: "Şadia",
     capitalId: "granda",
-    color: "#5b1f3a",
+    color: "#9b59b6",
     banner: "🌙",
+    government: "kingdom",
+    rulerTitle: "Kral",
     regions: [
       { id: "granda", name: "Granda", capital: true, good: "Baharat", icon: "🌶️" },
       { id: "hora", name: "Hora", good: "Tekstil", icon: "🧵" },
@@ -89,6 +101,57 @@ export const GOOD_BASE_PRICE: Record<Good, number> = {
   Tekstil: 55,
   Şarap: 45,
 };
+
+export type BuildingId = "kisla" | "pazar" | "ahir" | "tarla";
+
+export type BuildingDef = {
+  id: BuildingId;
+  name: string;
+  icon: string;
+  cost: number;
+  desc: string;
+  perTurn: string;
+  maxPerRegion: number;
+};
+
+export const BUILDINGS: BuildingDef[] = [
+  {
+    id: "kisla",
+    name: "Kışla",
+    icon: "🏰",
+    cost: 200,
+    desc: "Asker yetiştirir, savunmayı güçlendirir.",
+    perTurn: "+5 asker / yıl",
+    maxPerRegion: 5,
+  },
+  {
+    id: "pazar",
+    name: "Pazar",
+    icon: "🏪",
+    cost: 150,
+    desc: "Vergi geliri sağlar.",
+    perTurn: "+30 altın / yıl",
+    maxPerRegion: 5,
+  },
+  {
+    id: "ahir",
+    name: "Ahır",
+    icon: "🐎",
+    cost: 250,
+    desc: "Süvari için at yetiştirir.",
+    perTurn: "+15 altın / yıl",
+    maxPerRegion: 4,
+  },
+  {
+    id: "tarla",
+    name: "Tarla",
+    icon: "🌾",
+    cost: 100,
+    desc: "Tahıl üretir, gelir getirir.",
+    perTurn: "+20 altın / yıl",
+    maxPerRegion: 6,
+  },
+];
 
 export const MALE_NAMES = [
   "Aslan",

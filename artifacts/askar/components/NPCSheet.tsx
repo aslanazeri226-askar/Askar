@@ -2,7 +2,17 @@ import React, { useMemo } from "react";
 import { Modal, Pressable, ScrollView, Text, View } from "react-native";
 
 import { Avatar } from "@/components/Avatar";
-import { Body, Button, Card, Divider, Label, Row, StatPill, SubTitle, Title } from "@/components/Themed";
+import {
+  Body,
+  Button,
+  Card,
+  Divider,
+  Label,
+  Row,
+  StatPill,
+  SubTitle,
+  Title,
+} from "@/components/Themed";
 import { useColors } from "@/hooks/useColors";
 import { getRegionById, useGame, type NPC } from "@/contexts/GameContext";
 import { error as errSfx, success as okSfx, tap } from "@/lib/sfx";
@@ -15,6 +25,49 @@ type Props = {
 function actionFlash(result: { ok: boolean; message: string }) {
   if (result.ok) okSfx();
   else errSfx();
+}
+
+function OpinionBar({ value }: { value: number }) {
+  const c = useColors();
+  const pct = Math.max(0, Math.min(100, value));
+  const color = pct > 70 ? c.forest : pct > 40 ? c.gold : c.crimson;
+  const label = pct > 75 ? "Sevgi" : pct > 55 ? "Saygı" : pct > 30 ? "Kayıtsız" : "Düşman";
+  return (
+    <View style={{ marginTop: 4 }}>
+      <Row style={{ justifyContent: "space-between", marginBottom: 4 }}>
+        <Label>Beğeni</Label>
+        <Text
+          style={{
+            color,
+            fontFamily: "Inter_700Bold",
+            fontSize: 11,
+            letterSpacing: 0.5,
+          }}
+        >
+          {label} · {pct}/100
+        </Text>
+      </Row>
+      <View
+        style={{
+          height: 8,
+          width: "100%",
+          backgroundColor: c.muted,
+          borderRadius: 4,
+          overflow: "hidden",
+          borderWidth: 1,
+          borderColor: c.border,
+        }}
+      >
+        <View
+          style={{
+            width: `${pct}%`,
+            height: "100%",
+            backgroundColor: color,
+          }}
+        />
+      </View>
+    </View>
+  );
 }
 
 export function NPCSheet({ npc, onClose }: Props) {
@@ -31,18 +84,27 @@ export function NPCSheet({ npc, onClose }: Props) {
 
   const isFriend = npc.roles.includes("friend");
   const isWife = npc.roles.includes("wife");
+  const isHusband = npc.roles.includes("husband");
   const isMistress = npc.roles.includes("mistress");
   const isChild = npc.roles.includes("child");
   const isImprisoned = npc.roles.includes("imprisoned");
+  const isChief = npc.roles.includes("chief");
+  const isRuler = npc.roles.includes("ruler");
   const isOppositeSex = npc.gender !== state.player.gender;
-  const hasWife = Object.values(state.npcs).some((n) => n.roles.includes("wife") && n.alive);
+  const playerHasSpouse = Object.values(state.npcs).some(
+    (n) => (n.roles.includes("wife") || n.roles.includes("husband")) && n.alive,
+  );
+  const isPlayerSpouse =
+    (isWife || isHusband) && npc.spouseId === state.player.id;
+
+  const isCrowned = isRuler || isPlayerSpouse;
 
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
       <View
         style={{
           flex: 1,
-          backgroundColor: "rgba(0,0,0,0.55)",
+          backgroundColor: "rgba(0,0,0,0.65)",
           justifyContent: "flex-end",
         }}
       >
@@ -55,6 +117,8 @@ export function NPCSheet({ npc, onClose }: Props) {
             paddingTop: 12,
             paddingBottom: 32,
             maxHeight: "85%",
+            borderTopWidth: 1,
+            borderColor: c.border,
           }}
         >
           <View
@@ -68,8 +132,8 @@ export function NPCSheet({ npc, onClose }: Props) {
             }}
           />
           <ScrollView contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 20 }}>
-            <Row style={{ alignItems: "center", marginBottom: 14 }}>
-              <Avatar age={npc.age} gender={npc.gender} size={72} />
+            <Row style={{ alignItems: "flex-end", marginBottom: 14 }}>
+              <Avatar age={npc.age} gender={npc.gender} size={72} crowned={isCrowned} />
               <View style={{ flex: 1, marginLeft: 14 }}>
                 <Title>
                   {npc.firstName} {npc.lastName}
@@ -88,12 +152,17 @@ export function NPCSheet({ npc, onClose }: Props) {
             <Row style={{ flexWrap: "wrap", gap: 8 }}>
               <StatPill label="Can" value={npc.hp} color={npc.hp > 50 ? c.forest : c.crimson} />
               <StatPill label="Prestij" value={npc.prestige} />
-              {isWife && <StatPill label="Eş" value="❤" color={c.crimson} />}
+              {(isWife || isHusband) && <StatPill label="Eş" value="❤" color={c.crimson} />}
               {isMistress && <StatPill label="Metres" value="🥀" color={c.crimson} />}
-              {isFriend && <StatPill label="Arkadaş" value="✓" color={c.forest} />}
+              {isFriend && <StatPill label="Dost" value="✓" color={c.forest} />}
               {isChild && <StatPill label="Evlat" value="👶" />}
+              {isChief && <StatPill label="Şef" value="🪶" color={c.gold} />}
+              {isRuler && <StatPill label="Hükümdar" value="👑" color={c.gold} />}
               {isImprisoned && <StatPill label="Zindan" value="⛓" color={c.crimson} />}
             </Row>
+
+            <View style={{ height: 12 }} />
+            <OpinionBar value={npc.opinion} />
 
             <Divider />
 
@@ -115,21 +184,21 @@ export function NPCSheet({ npc, onClose }: Props) {
                     onPress={() => actionFlash(game.invitePalace(npc.id))}
                   />
                 )}
-                {isOppositeSex && !isWife && !isMistress && (
+                {isOppositeSex && !isWife && !isHusband && !isMistress && (
                   <>
                     <Button
                       title="Romantik Yaklaş"
                       variant="secondary"
                       onPress={() => actionFlash(game.romance(npc.id))}
                     />
-                    {!hasWife && (
+                    {!playerHasSpouse && (
                       <Button
                         title="Evlen"
                         variant="primary"
                         onPress={() => actionFlash(game.marry(npc.id))}
                       />
                     )}
-                    {hasWife && (
+                    {playerHasSpouse && (
                       <Button
                         title="Metres Yap"
                         variant="secondary"
@@ -180,7 +249,14 @@ export function NPCSheet({ npc, onClose }: Props) {
             )}
 
             <View style={{ height: 14 }} />
-            <Button title="Kapat" variant="ghost" onPress={() => { tap(); onClose(); }} />
+            <Button
+              title="Kapat"
+              variant="ghost"
+              onPress={() => {
+                tap();
+                onClose();
+              }}
+            />
           </ScrollView>
         </View>
       </View>
@@ -192,12 +268,15 @@ export function NPCRow({
   npc,
   onPress,
   trailing,
+  crowned,
 }: {
   npc: NPC;
   onPress: () => void;
   trailing?: React.ReactNode;
+  crowned?: boolean;
 }) {
   const c = useColors();
+  const isCrowned = crowned ?? npc.roles.includes("ruler");
   return (
     <Pressable
       onPress={() => {
@@ -216,7 +295,7 @@ export function NPCRow({
         opacity: pressed ? 0.85 : 1,
       })}
     >
-      <Avatar age={npc.age} gender={npc.gender} size={44} />
+      <Avatar age={npc.age} gender={npc.gender} size={44} crowned={isCrowned} />
       <View style={{ flex: 1, marginLeft: 12 }}>
         <Text
           style={{
@@ -236,7 +315,7 @@ export function NPCRow({
             marginTop: 2,
           }}
         >
-          {npc.age} yaş · Can {npc.hp} · Prestij {npc.prestige}
+          {npc.age} yaş · Can {npc.hp} · Beğeni {npc.opinion}
         </Text>
       </View>
       {trailing}

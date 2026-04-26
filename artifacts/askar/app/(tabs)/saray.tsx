@@ -3,6 +3,7 @@ import React, { useMemo, useState } from "react";
 import { Modal, Platform, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Avatar } from "@/components/Avatar";
 import { NPCRow, NPCSheet } from "@/components/NPCSheet";
 import {
   Body,
@@ -16,7 +17,13 @@ import {
   Title,
 } from "@/components/Themed";
 import { useColors } from "@/hooks/useColors";
-import { useGame, type Council, type NPC } from "@/contexts/GameContext";
+import {
+  getFactionById,
+  useGame,
+  type Council,
+  type NPC,
+} from "@/contexts/GameContext";
+import { FACTIONS } from "@/lib/gameData";
 import { error as errSfx, success, tap } from "@/lib/sfx";
 
 type CouncilSlot = keyof Council;
@@ -28,12 +35,18 @@ const SLOT_LABEL: Record<CouncilSlot, string> = {
 };
 
 const SLOT_DESC: Record<CouncilSlot, string> = {
-  vezir: "Sarayın baş danışmanı",
-  maresal: "Ordunun komutanı",
+  vezir: "Diplomasi → diğer hanedanlara mesaj",
+  maresal: "Savaş ilanı ve ordu sevki",
   hazinedar: "Hazinenin koruyucusu",
 };
 
-type Section = "council" | "soldiers" | "dungeon" | null;
+const SLOT_ICON: Record<CouncilSlot, string> = {
+  vezir: "📜",
+  maresal: "⚔️",
+  hazinedar: "🪙",
+};
+
+type Section = "council" | "soldiers" | "dungeon" | "diplomacy" | "war" | null;
 
 export default function SarayTab() {
   const c = useColors();
@@ -57,15 +70,49 @@ export default function SarayTab() {
   if (!state) return null;
 
   const topPad = Platform.OS === "web" ? 67 : insets.top + 8;
+  const myFaction = getFactionById(state.player.factionId);
+  const myGov = state.governments[state.player.factionId];
+  const isConfed = myGov === "confederation";
+  const otherFactions = FACTIONS.filter((f) => f.id !== state.player.factionId);
+
+  const ownedRegionCount = Object.values(state.regions).filter(
+    (r) => r.ownerFactionId === state.player.factionId,
+  ).length;
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: topPad, paddingHorizontal: 16, paddingBottom: 24 }}>
+      <ScrollView
+        contentContainerStyle={{ paddingTop: topPad, paddingHorizontal: 16, paddingBottom: 24 }}
+      >
         <Label>Saray</Label>
         <Title style={{ marginTop: 2 }}>İktidar Salonu</Title>
-        <SubTitle style={{ marginTop: 4 }}>Konseyini ata, ordunu yönet, zindanını gez.</SubTitle>
+        <SubTitle style={{ marginTop: 4 }}>
+          Konseyini ata, diplomasi yürüt, ordunu sevk et.
+        </SubTitle>
 
-        <View style={{ height: 18 }} />
+        <View style={{ height: 14 }} />
+
+        <Card>
+          <Row style={{ justifyContent: "space-between", alignItems: "center" }}>
+            <View>
+              <Label>Yönetim</Label>
+              <Title style={{ marginTop: 2, fontSize: 18 }}>
+                {isConfed ? "Konfederasyon" : "Krallık"}
+              </Title>
+              <SubTitle style={{ marginTop: 2 }}>
+                {myFaction?.banner} {myFaction?.name}
+              </SubTitle>
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 6 }}>
+              <StatPill label="Eyalet" value={`${ownedRegionCount}/13`} color={c.gold} />
+              {ownedRegionCount >= 10 && (
+                <StatPill label="Ünvan" value="👑 İmparator" color={c.gold} />
+              )}
+            </View>
+          </Row>
+        </Card>
+
+        <View style={{ height: 14 }} />
 
         <Row style={{ gap: 12 }}>
           <Square
@@ -88,7 +135,24 @@ export default function SarayTab() {
           />
         </Row>
 
-        <View style={{ height: 22 }} />
+        <View style={{ height: 12 }} />
+
+        <Row style={{ gap: 12 }}>
+          <Square
+            icon="message-square"
+            title="Diplomasi"
+            subtitle={state.council.vezir ? "Vezir hazır" : "Vezir gerekir"}
+            onPress={() => setSection("diplomacy")}
+          />
+          <Square
+            icon="zap"
+            title="Savaş"
+            subtitle={`${state.wars.length} aktif savaş`}
+            onPress={() => setSection("war")}
+          />
+        </Row>
+
+        <View style={{ height: 18 }} />
 
         <Card>
           <Label>Hızlı Bakış</Label>
@@ -100,8 +164,9 @@ export default function SarayTab() {
           </Row>
           <Divider />
           <Body>
-            Konsey üyelerin krallığa istikrar getirir. Saraya davet ettiğin dostlardan birini
-            seçebilirsin.
+            {isConfed
+              ? "Konfederasyon yönetimi: Savaş ve barış kararları için Şefler Konseyi (Bölge sekmesinde) oylama gerekir."
+              : "Krallık yönetimi: Savaş, barış ve ittifaklarda mutlak otoritesin."}
           </Body>
         </Card>
       </ScrollView>
@@ -115,7 +180,10 @@ export default function SarayTab() {
             <Card key={slot} style={{ marginBottom: 12 }}>
               <Row style={{ justifyContent: "space-between", alignItems: "center" }}>
                 <View style={{ flex: 1 }}>
-                  <Label>{SLOT_LABEL[slot]}</Label>
+                  <Row style={{ alignItems: "center", gap: 8 }}>
+                    <Text style={{ fontSize: 18 }}>{SLOT_ICON[slot]}</Text>
+                    <Label>{SLOT_LABEL[slot]}</Label>
+                  </Row>
                   <Body style={{ marginTop: 4 }}>{SLOT_DESC[slot]}</Body>
                   {npc && (
                     <Text
@@ -143,7 +211,7 @@ export default function SarayTab() {
         })}
       </Sheet>
 
-      {/* Picker for council */}
+      {/* Picker */}
       <Sheet
         visible={!!pickingSlot}
         title={pickingSlot ? `${SLOT_LABEL[pickingSlot]} Ata` : "Ata"}
@@ -258,6 +326,297 @@ export default function SarayTab() {
         )}
       </Sheet>
 
+      {/* Diplomacy (Vezir) */}
+      <Sheet visible={section === "diplomacy"} title="Diplomasi" onClose={() => setSection(null)}>
+        {!state.council.vezir ? (
+          <Card style={{ borderColor: c.crimson }}>
+            <Title style={{ color: c.crimson, fontSize: 16 }}>Vezir Yok</Title>
+            <Body style={{ marginTop: 6 }}>
+              Diplomasi yalnızca Vezir aracılığıyla yürür. Önce Konsey'den bir Vezir ata.
+            </Body>
+          </Card>
+        ) : (
+          <>
+            <Card style={{ marginBottom: 12 }}>
+              <Row style={{ alignItems: "center", gap: 10 }}>
+                <Text style={{ fontSize: 22 }}>📜</Text>
+                <View style={{ flex: 1 }}>
+                  <Label>Vezir</Label>
+                  <Body style={{ fontFamily: "Inter_700Bold" }}>
+                    {state.npcs[state.council.vezir]?.firstName}{" "}
+                    {state.npcs[state.council.vezir]?.lastName}
+                  </Body>
+                </View>
+              </Row>
+            </Card>
+
+            {otherFactions.map((f) => {
+              const op = state.factionOpinion[f.id] ?? 50;
+              const ruler = state.factionRulers[f.id]
+                ? state.npcs[state.factionRulers[f.id] ?? ""]
+                : undefined;
+              const atWar = state.wars.includes(f.id);
+              return (
+                <Card key={f.id} style={{ marginBottom: 12 }}>
+                  <Row style={{ alignItems: "center" }}>
+                    <View
+                      style={{
+                        width: 38,
+                        height: 38,
+                        borderRadius: 8,
+                        backgroundColor: f.color,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text style={{ fontSize: 18 }}>{f.banner}</Text>
+                    </View>
+                    <View style={{ marginLeft: 10, flex: 1 }}>
+                      <Body style={{ fontFamily: "Inter_700Bold" }}>{f.name}</Body>
+                      <SubTitle style={{ marginTop: 2 }}>
+                        {ruler ? `Hükümdar: ${ruler.firstName} ${ruler.lastName}` : "—"}
+                      </SubTitle>
+                    </View>
+                    {atWar && <StatPill label="Durum" value="Savaş" color={c.crimson} />}
+                  </Row>
+                  <View style={{ height: 8 }} />
+                  <Row style={{ alignItems: "center", justifyContent: "space-between" }}>
+                    <Label>Beğeni</Label>
+                    <Text
+                      style={{
+                        color: op > 70 ? c.forest : op > 40 ? c.gold : c.crimson,
+                        fontFamily: "Inter_700Bold",
+                        fontSize: 12,
+                      }}
+                    >
+                      {op}/100
+                    </Text>
+                  </Row>
+                  <View
+                    style={{
+                      marginTop: 4,
+                      height: 6,
+                      backgroundColor: c.muted,
+                      borderRadius: 3,
+                      overflow: "hidden",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: `${op}%`,
+                        height: "100%",
+                        backgroundColor: op > 70 ? c.forest : op > 40 ? c.gold : c.crimson,
+                      }}
+                    />
+                  </View>
+                  <View style={{ height: 10 }} />
+                  <Row style={{ flexWrap: "wrap", gap: 6 }}>
+                    <View style={{ flex: 1, minWidth: 100 }}>
+                      <Button
+                        title="Selam (ücretsiz)"
+                        size="sm"
+                        variant="secondary"
+                        onPress={() => {
+                          const r = game.sendDiplomatic(f.id, "greet");
+                          r.ok ? success() : errSfx();
+                        }}
+                      />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 100 }}>
+                      <Button
+                        title="Hediye (100g)"
+                        size="sm"
+                        variant="gold"
+                        onPress={() => {
+                          const r = game.sendDiplomatic(f.id, "gift");
+                          r.ok ? success() : errSfx();
+                        }}
+                      />
+                    </View>
+                  </Row>
+                  <View style={{ height: 6 }} />
+                  <Row style={{ flexWrap: "wrap", gap: 6 }}>
+                    <View style={{ flex: 1, minWidth: 100 }}>
+                      <Button
+                        title="Tehdit"
+                        size="sm"
+                        variant="danger"
+                        onPress={() => {
+                          const r = game.sendDiplomatic(f.id, "threat");
+                          r.ok ? success() : errSfx();
+                        }}
+                      />
+                    </View>
+                    {atWar && (
+                      <View style={{ flex: 1, minWidth: 100 }}>
+                        <Button
+                          title="Barış (200g)"
+                          size="sm"
+                          variant="primary"
+                          onPress={() => {
+                            const r = game.sendDiplomatic(f.id, "peace");
+                            r.ok ? success() : errSfx();
+                          }}
+                        />
+                      </View>
+                    )}
+                  </Row>
+                </Card>
+              );
+            })}
+          </>
+        )}
+      </Sheet>
+
+      {/* War (Mareşal) */}
+      <Sheet visible={section === "war"} title="Savaş Salonu" onClose={() => setSection(null)}>
+        {!state.council.maresal ? (
+          <Card style={{ borderColor: c.crimson }}>
+            <Title style={{ color: c.crimson, fontSize: 16 }}>Mareşal Yok</Title>
+            <Body style={{ marginTop: 6 }}>
+              Savaş ilanı ve ordu sevki yalnızca Mareşal'ın yetkisinde. Önce bir Mareşal ata.
+            </Body>
+          </Card>
+        ) : (
+          <>
+            <Card style={{ marginBottom: 12 }}>
+              <Row style={{ alignItems: "center", gap: 10 }}>
+                <Text style={{ fontSize: 22 }}>⚔️</Text>
+                <View style={{ flex: 1 }}>
+                  <Label>Mareşal</Label>
+                  <Body style={{ fontFamily: "Inter_700Bold" }}>
+                    {state.npcs[state.council.maresal]?.firstName}{" "}
+                    {state.npcs[state.council.maresal]?.lastName}
+                  </Body>
+                  <SubTitle style={{ marginTop: 2 }}>
+                    Mevcut ordu: {state.soldiers} er
+                  </SubTitle>
+                </View>
+              </Row>
+            </Card>
+
+            {isConfed && (
+              <Card style={{ marginBottom: 12, borderColor: c.gold }}>
+                <Title style={{ color: c.gold, fontSize: 14 }}>Konfederasyon Uyarısı</Title>
+                <Body style={{ marginTop: 6 }}>
+                  Doğrudan savaş ilan edemezsin. Şefler Konseyi (Bölge sekmesinden) oylama
+                  gerektirir.
+                </Body>
+              </Card>
+            )}
+
+            <Label style={{ marginBottom: 8 }}>Krallıklar</Label>
+            {otherFactions.map((f) => {
+              const atWar = state.wars.includes(f.id);
+              return (
+                <Card key={f.id} style={{ marginBottom: 8 }}>
+                  <Row style={{ alignItems: "center", justifyContent: "space-between" }}>
+                    <Row style={{ alignItems: "center", flex: 1 }}>
+                      <Text style={{ fontSize: 18, marginRight: 8 }}>{f.banner}</Text>
+                      <View style={{ flex: 1 }}>
+                        <Body style={{ fontFamily: "Inter_700Bold" }}>{f.name}</Body>
+                        {atWar && (
+                          <Text
+                            style={{
+                              color: c.crimson,
+                              fontFamily: "Inter_700Bold",
+                              fontSize: 11,
+                              marginTop: 2,
+                            }}
+                          >
+                            ⚔ SAVAŞ HALİNDE
+                          </Text>
+                        )}
+                      </View>
+                    </Row>
+                    {!atWar && !isConfed && (
+                      <Button
+                        title="Savaş İlan Et"
+                        variant="danger"
+                        size="sm"
+                        onPress={() => {
+                          const r = game.declareWar(f.id);
+                          r.ok ? success() : errSfx();
+                        }}
+                      />
+                    )}
+                  </Row>
+                </Card>
+              );
+            })}
+
+            <Divider />
+
+            <Label style={{ marginBottom: 8 }}>Düşman Bölgeleri (Ordu Sevk)</Label>
+            {state.wars.length === 0 ? (
+              <EmptyState text="Şu an savaşta olduğun bir krallık yok." />
+            ) : (
+              FACTIONS.filter((f) => state.wars.includes(f.id)).map((f) => (
+                <View key={f.id} style={{ marginBottom: 12 }}>
+                  <Row style={{ alignItems: "center", marginBottom: 6 }}>
+                    <Text style={{ fontSize: 16 }}>{f.banner}</Text>
+                    <Body style={{ fontFamily: "Inter_700Bold", marginLeft: 6 }}>{f.name}</Body>
+                  </Row>
+                  {f.regions.map((r) => {
+                    const rs = state.regions[r.id];
+                    if (!rs || rs.ownerFactionId !== f.id) return null;
+                    return (
+                      <Card key={r.id} style={{ marginBottom: 6 }}>
+                        <Row style={{ justifyContent: "space-between", alignItems: "center" }}>
+                          <View style={{ flex: 1 }}>
+                            <Body style={{ fontFamily: "Inter_700Bold" }}>
+                              {r.icon} {r.name}
+                              {r.capital ? "  · Başkent" : ""}
+                            </Body>
+                            <SubTitle style={{ marginTop: 2 }}>
+                              Garnizon: {rs.garrison} er
+                            </SubTitle>
+                          </View>
+                          <Button
+                            title="50 Sevk Et"
+                            size="sm"
+                            variant="danger"
+                            onPress={() => {
+                              const r2 = game.dispatchArmy(r.id, 50);
+                              r2.ok ? success() : errSfx();
+                            }}
+                          />
+                        </Row>
+                        <View style={{ height: 6 }} />
+                        <Row style={{ gap: 6 }}>
+                          <View style={{ flex: 1 }}>
+                            <Button
+                              title="100 Sevk Et"
+                              size="sm"
+                              variant="primary"
+                              onPress={() => {
+                                const r2 = game.dispatchArmy(r.id, 100);
+                                r2.ok ? success() : errSfx();
+                              }}
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Button
+                              title="Tüm Ordu"
+                              size="sm"
+                              variant="gold"
+                              onPress={() => {
+                                const r2 = game.dispatchArmy(r.id, state.soldiers);
+                                r2.ok ? success() : errSfx();
+                              }}
+                            />
+                          </View>
+                        </Row>
+                      </Card>
+                    );
+                  })}
+                </View>
+              ))
+            )}
+          </>
+        )}
+      </Sheet>
+
       <NPCSheet npc={selectedNpc} onClose={() => setSelectedNpc(null)} />
     </View>
   );
@@ -289,7 +648,7 @@ function Square({
         borderRadius: 14,
         padding: 14,
         opacity: pressed ? 0.85 : 1,
-        minHeight: 120,
+        minHeight: 110,
       })}
     >
       <View
@@ -303,9 +662,11 @@ function Square({
           marginBottom: 8,
         }}
       >
-        <Feather name={icon} size={18} color={c.primary} />
+        <Feather name={icon} size={18} color={c.gold} />
       </View>
-      <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>{title}</Text>
+      <Text style={{ color: c.foreground, fontFamily: "Inter_700Bold", fontSize: 14 }}>
+        {title}
+      </Text>
       <Text
         style={{
           color: c.mutedForeground,
@@ -361,7 +722,7 @@ function Sheet({
   const c = useColors();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -370,7 +731,9 @@ function Sheet({
             borderTopRightRadius: 24,
             paddingTop: 12,
             paddingBottom: 36,
-            maxHeight: "85%",
+            maxHeight: "88%",
+            borderTopWidth: 1,
+            borderColor: c.border,
           }}
         >
           <View

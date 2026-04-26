@@ -1,38 +1,39 @@
 const colors = {
   light: {
-    text: "#1a0f08",
-    tint: "#b8860b",
+    text: "#f4ead5",
+    tint: "#d4a017",
 
-    background: "#f4ead5",
-    foreground: "#1a0f08",
+    background: "#0e0a07",
+    foreground: "#f4ead5",
 
-    card: "#fff8e7",
-    cardForeground: "#1a0f08",
+    card: "#1a1310",
+    cardForeground: "#f4ead5",
 
-    primary: "#8b1e1e",
-    primaryForeground: "#fff8e7",
+    primary: "#a02828",
+    primaryForeground: "#f4ead5",
 
-    secondary: "#3a2814",
-    secondaryForeground: "#fff8e7",
+    secondary: "#2a1f15",
+    secondaryForeground: "#f4ead5",
 
-    muted: "#e8dcc0",
-    mutedForeground: "#6b5638",
+    muted: "#241a13",
+    mutedForeground: "#a89878",
 
-    accent: "#b8860b",
-    accentForeground: "#1a0f08",
+    accent: "#d4a017",
+    accentForeground: "#0e0a07",
 
-    destructive: "#7a1c1c",
-    destructiveForeground: "#fff8e7",
+    destructive: "#b81d1d",
+    destructiveForeground: "#f4ead5",
 
-    border: "#c9b896",
-    input: "#c9b896",
+    border: "#3a2814",
+    input: "#3a2814",
 
-    parchment: "#f4ead5",
-    parchmentDark: "#e8dcc0",
-    gold: "#b8860b",
+    parchment: "#1a1310",
+    parchmentDark: "#0e0a07",
+    gold: "#d4a017",
     goldDark: "#8b6914",
-    crimson: "#8b1e1e",
-    forest: "#3a5a40",
+    crimson: "#a02828",
+    forest: "#5a8a40",
+    night: "#0a0606",
   },
 
   radius: 12,

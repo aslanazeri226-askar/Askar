@@ -11,7 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { Avatar } from "@/components/Avatar";
+import { RoyalCouple } from "@/components/Avatar";
 import { NPCRow, NPCSheet } from "@/components/NPCSheet";
 import {
   Body,
@@ -24,6 +24,7 @@ import {
   SubTitle,
   Title,
 } from "@/components/Themed";
+import { TurnEventsModal } from "@/components/TurnEventsModal";
 import { useColors } from "@/hooks/useColors";
 import {
   getFactionById,
@@ -33,6 +34,12 @@ import {
 import { heavy, success, tap } from "@/lib/sfx";
 
 type Sheet = "inventory" | "relationships" | "log" | "heir" | null;
+
+const TITLE_LABEL: Record<string, string> = {
+  şef: "Şef",
+  kral: "Kral",
+  imparator: "İmparator",
+};
 
 export default function HomeTab() {
   const c = useColors();
@@ -45,19 +52,30 @@ export default function HomeTab() {
   const state = game.state;
 
   const relationships = useMemo(() => {
-    if (!state) return { wife: undefined, mistresses: [], children: [], friends: [] };
+    if (!state) return { spouse: undefined, mistresses: [], children: [], friends: [] };
     const all = Object.values(state.npcs);
     return {
-      wife: all.find((n) => n.roles.includes("wife") && n.alive),
+      spouse: all.find(
+        (n) => (n.roles.includes("wife") || n.roles.includes("husband")) && n.alive,
+      ),
       mistresses: all.filter((n) => n.roles.includes("mistress") && n.alive),
-      children: all.filter((n) => n.roles.includes("child") && n.parentIds?.includes(state.player.id)),
+      children: all.filter(
+        (n) => n.roles.includes("child") && n.parentIds?.includes(state.player.id),
+      ),
       friends: all.filter((n) => n.roles.includes("friend") && n.alive),
     };
   }, [state]);
 
   if (!state) {
     return (
-      <View style={{ flex: 1, backgroundColor: c.background, alignItems: "center", justifyContent: "center" }}>
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: c.background,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <Body>Yükleniyor…</Body>
       </View>
     );
@@ -65,13 +83,20 @@ export default function HomeTab() {
 
   const faction = getFactionById(state.player.factionId);
   const topPad = Platform.OS === "web" ? 67 : insets.top + 8;
+  const titleLabel = TITLE_LABEL[state.player.title] ?? "Hükümdar";
 
   return (
     <View style={{ flex: 1, backgroundColor: c.background }}>
-      <ScrollView contentContainerStyle={{ paddingTop: topPad, paddingHorizontal: 16, paddingBottom: 24 }}>
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: topPad,
+          paddingHorizontal: 16,
+          paddingBottom: 24,
+        }}
+      >
         <Row style={{ justifyContent: "space-between" }}>
-          <View>
-            <Label>Hükümdar</Label>
+          <View style={{ flex: 1 }}>
+            <Label>{titleLabel}</Label>
             <Title style={{ marginTop: 2 }}>
               {state.player.firstName} {state.player.lastName}
             </Title>
@@ -100,9 +125,25 @@ export default function HomeTab() {
         <View style={{ height: 18 }} />
 
         <Card>
-          <Row style={{ alignItems: "center" }}>
-            <Avatar age={state.player.age} gender={state.player.gender} size={88} />
-            <View style={{ flex: 1, marginLeft: 16 }}>
+          <Row style={{ alignItems: "flex-end", gap: 16 }}>
+            <RoyalCouple
+              player={{
+                age: state.player.age,
+                gender: state.player.gender,
+                firstName: state.player.firstName,
+              }}
+              spouse={
+                relationships.spouse
+                  ? {
+                      age: relationships.spouse.age,
+                      gender: relationships.spouse.gender,
+                      firstName: relationships.spouse.firstName,
+                    }
+                  : null
+              }
+              size={76}
+            />
+            <View style={{ flex: 1 }}>
               <Row style={{ flexWrap: "wrap", gap: 6 }}>
                 <StatPill label="Yaş" value={state.player.age} />
                 <StatPill
@@ -115,6 +156,13 @@ export default function HomeTab() {
               <Row style={{ flexWrap: "wrap", gap: 6 }}>
                 <StatPill label="Prestij" value={state.player.prestige} color={c.gold} />
                 <StatPill label="Altın" value={state.player.gold} color={c.gold} />
+              </Row>
+              <View style={{ height: 6 }} />
+              <Row style={{ flexWrap: "wrap", gap: 6 }}>
+                <StatPill label="Asker" value={state.soldiers} />
+                {state.wars.length > 0 && (
+                  <StatPill label="Savaş" value={state.wars.length} color={c.crimson} />
+                )}
               </Row>
             </View>
           </Row>
@@ -224,11 +272,12 @@ export default function HomeTab() {
         onClose={() => setSheet(null)}
       >
         <Section title="Eş">
-          {relationships.wife ? (
+          {relationships.spouse ? (
             <NPCRow
-              npc={relationships.wife}
+              npc={relationships.spouse}
+              crowned
               onPress={() => {
-                setSelectedNpc(relationships.wife ?? null);
+                setSelectedNpc(relationships.spouse ?? null);
                 setSheet(null);
               }}
             />
@@ -310,7 +359,7 @@ export default function HomeTab() {
       </BottomSheet>
 
       <BottomSheet visible={sheet === "heir"} title="Varisini Seç" onClose={() => setSheet(null)}>
-        {relationships.children.filter((c) => c.alive).length === 0 ? (
+        {relationships.children.filter((ch) => ch.alive).length === 0 ? (
           <View>
             <EmptyState text="Hayatta hiç varisin yok. Hanedan sona erdi." />
             <View style={{ height: 12 }} />
@@ -325,7 +374,7 @@ export default function HomeTab() {
           </View>
         ) : (
           relationships.children
-            .filter((c) => c.alive)
+            .filter((ch) => ch.alive)
             .map((ch) => (
               <NPCRow
                 key={ch.id}
@@ -354,6 +403,7 @@ export default function HomeTab() {
       </BottomSheet>
 
       <NPCSheet npc={selectedNpc} onClose={() => setSelectedNpc(null)} />
+      <TurnEventsModal />
     </View>
   );
 }
@@ -398,7 +448,7 @@ function CategorySquare({
           marginBottom: 10,
         }}
       >
-        <Feather name={icon} size={20} color={c.primary} />
+        <Feather name={icon} size={20} color={c.gold} />
       </View>
       <Text
         style={{
@@ -473,7 +523,7 @@ function BottomSheet({
   const c = useColors();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
+      <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.65)", justifyContent: "flex-end" }}>
         <Pressable style={{ flex: 1 }} onPress={onClose} />
         <View
           style={{
@@ -483,6 +533,8 @@ function BottomSheet({
             paddingTop: 12,
             paddingBottom: 36,
             maxHeight: "85%",
+            borderTopWidth: 1,
+            borderColor: c.border,
           }}
         >
           <View
