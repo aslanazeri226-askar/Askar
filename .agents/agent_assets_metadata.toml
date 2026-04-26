@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "vd4SqxhFcLFf3Bywoalwi"
+uri = "file://artifacts/askar/assets/images/icon.png"
+type = "image"
+title = "askar app icon"
